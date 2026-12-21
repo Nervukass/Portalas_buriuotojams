@@ -1,2 +1,4 @@
 # Vietinis API raktas niekada neturi patekti į versijų kontrolę.
 /app/config/secrets.local.php
+/.env.local
+/app/config/.env.local

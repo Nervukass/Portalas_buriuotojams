@@ -71,8 +71,14 @@
                 line.style.display = 'block';
                 description.appendChild(line);
             });
+            if (region.dataStale) {
+                var staleLine = document.createElement('span');
+                staleLine.textContent = 'Duomenys gali būti pasenę (senesni nei 6 valandos).';
+                staleLine.style.display = 'block';
+                description.appendChild(staleLine);
+            }
         } else {
-            description.textContent = 'Prognozės nėra';
+            description.textContent = 'Artimiausiu metu šiam regionui orų prognozių duomenų nėra. Bandykite vėliau arba pasirinkite kitą regioną.';
         }
         popup.appendChild(title);
         popup.appendChild(description);

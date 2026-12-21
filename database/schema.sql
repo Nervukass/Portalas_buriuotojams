@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS users (
     role ENUM('user', 'organizer', 'admin') NOT NULL DEFAULT 'user',
     email_verified_at DATETIME NULL,
     verification_token VARCHAR(255) NULL,
+    verification_expires_at DATETIME NULL,
+    verification_last_sent_at DATETIME NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_users_email (email),
     UNIQUE KEY uq_users_verification_token (verification_token)
@@ -92,18 +94,43 @@ CREATE TABLE IF NOT EXISTS user_preferences (
         ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS user_profile_settings (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id BIGINT UNSIGNED NOT NULL,
+    preferred_region_id BIGINT UNSIGNED NOT NULL,
+    forecast_hours SMALLINT UNSIGNED NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_user_profile_settings_user (user_id),
+    KEY idx_user_profile_settings_region (preferred_region_id),
+    CONSTRAINT fk_user_profile_settings_user
+        FOREIGN KEY (user_id) REFERENCES users (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_user_profile_settings_region
+        FOREIGN KEY (preferred_region_id) REFERENCES regions (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT chk_user_profile_settings_forecast_hours
+        CHECK (forecast_hours > 0 AND forecast_hours <= 168)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS notifications (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     user_id BIGINT UNSIGNED NOT NULL,
     preference_id BIGINT UNSIGNED NULL,
     weather_data_id BIGINT UNSIGNED NULL,
+    title VARCHAR(255) NULL,
     message TEXT NOT NULL,
     status ENUM('pending', 'sent', 'failed') NOT NULL DEFAULT 'pending',
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    read_at DATETIME NULL,
     sent_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    source_key VARCHAR(64) NULL,
     PRIMARY KEY (id),
     KEY idx_notifications_user (user_id),
     KEY idx_notifications_preference (preference_id),
     KEY idx_notifications_weather_data (weather_data_id),
+    UNIQUE KEY uq_notifications_source_key (source_key),
     CONSTRAINT fk_notifications_user
         FOREIGN KEY (user_id) REFERENCES users (id)
         ON DELETE CASCADE

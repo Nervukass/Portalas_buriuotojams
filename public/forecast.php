@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../app/config/database.php';
 require_once __DIR__ . '/../app/includes/layout.php';
 require_once __DIR__ . '/../app/includes/report_helpers.php';
+require_once __DIR__ . '/../app/includes/forecast_helpers.php';
 
 requireLogin();
 
@@ -27,14 +28,19 @@ try {
             $pageError = 'Pasirinkta vietovė nerasta.';
         } else {
             $forecastStatement = $database->prepare(
-                'SELECT forecast_time, wind_speed, wind_direction_deg, temperature, wind_gusts
+                'SELECT forecast_time, collected_at, wind_speed, wind_direction_deg, temperature, wind_gusts
                  FROM weather_data
                  WHERE region_id = :region_id
+                   AND forecast_time >= :now_utc
                  ORDER BY forecast_time ASC
                  LIMIT 100'
             );
-            $forecastStatement->execute(array(':region_id' => $selectedRegionId));
-            $forecasts = $forecastStatement->fetchAll();
+            $forecastStatement->execute(array(':region_id' => $selectedRegionId, ':now_utc' => portalNowUtc()));
+            foreach ($forecastStatement->fetchAll() as $forecast) {
+                if (isValidForecastRecord($forecast)) {
+                    $forecasts[] = $forecast;
+                }
+            }
         }
     }
 } catch (Throwable $exception) {
@@ -81,8 +87,20 @@ try {
                 <h2 id="forecast-title"><?php echo escapeHtml($selectedRegion['name']); ?></h2>
                 <p class="source-note">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Laikas rodomas Europe/Vilnius laiku.</p>
                 <?php if (count($forecasts) === 0): ?>
-                    <p class="notice notice-warning">Prognozių nėra. Šiam regionui duomenų bazėje dar nėra sukauptų tikrų duomenų.</p>
+                    <p class="notice notice-warning">Artimiausiu metu šiam regionui orų prognozių duomenų nėra. Bandykite vėliau arba pasirinkite kitą regioną.</p>
                 <?php else: ?>
+                    <?php
+                    $forecastsStale = false;
+                    foreach ($forecasts as $forecast) {
+                        if (isForecastDataStale($forecast)) {
+                            $forecastsStale = true;
+                            break;
+                        }
+                    }
+                    ?>
+                    <?php if ($forecastsStale): ?>
+                        <p class="notice notice-warning">Kai kurie rodomi duomenys gali būti pasenę (surinkimo laikas senesnis nei 6 valandos).</p>
+                    <?php endif; ?>
                     <div class="table-scroll">
                         <table>
                             <thead><tr><th>Laikas</th><th>Vėjo stiprumas</th><th>Vėjo kryptis</th><th>Vėjo gūsiai</th><th>Temperatūra</th></tr></thead>

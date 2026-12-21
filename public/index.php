@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../app/config/database.php';
 require_once __DIR__ . '/../app/includes/layout.php';
+require_once __DIR__ . '/../app/includes/forecast_helpers.php';
 
 $regions = array();
 $databaseAvailable = true;
@@ -9,19 +10,26 @@ try {
     $database = getDatabaseConnection();
     $statement = $database->prepare(
         'SELECT r.id, r.name, r.latitude, r.longitude,
-                wd.forecast_time, wd.wind_speed, wd.wind_direction_deg, wd.temperature, wd.wind_gusts
+                wd.forecast_time, wd.collected_at, wd.wind_speed, wd.wind_direction_deg, wd.temperature, wd.wind_gusts
          FROM regions AS r
          LEFT JOIN weather_data AS wd ON wd.id = (
             SELECT latest.id FROM weather_data AS latest
-            WHERE latest.region_id = r.id AND latest.forecast_time >= UTC_TIMESTAMP()
+            WHERE latest.region_id = r.id AND latest.forecast_time >= :now_utc
             ORDER BY latest.forecast_time ASC, latest.id ASC LIMIT 1
          )
          WHERE r.is_active = 1
          ORDER BY r.name ASC'
     );
-    $statement->execute();
+    $statement->execute(array(':now_utc' => portalNowUtc()));
 
     foreach ($statement->fetchAll() as $region) {
+        if ($region['forecast_time'] !== null && !isValidForecastRecord($region)) {
+            $region['forecast_time'] = null;
+            $region['wind_speed'] = null;
+            $region['wind_direction_deg'] = null;
+            $region['temperature'] = null;
+            $region['wind_gusts'] = null;
+        }
         $regions[] = array(
             'id' => (int) $region['id'],
             'name' => $region['name'],
@@ -32,6 +40,7 @@ try {
             'windDirectionDeg' => $region['wind_direction_deg'] === null ? null : (int) $region['wind_direction_deg'],
             'temperature' => $region['temperature'] === null ? null : (float) $region['temperature'],
             'windGusts' => $region['wind_gusts'] === null ? null : (float) $region['wind_gusts'],
+            'dataStale' => $region['forecast_time'] !== null && isForecastDataStale($region),
         );
     }
 } catch (Throwable $exception) {
@@ -105,10 +114,6 @@ if ($databaseAvailable) {
             </div>
         </section>
 
-        <section class="future-note container" aria-labelledby="future-title">
-            <h2 id="future-title">Kas bus toliau?</h2>
-            <p>Žemėlapis rodo tik duomenų bazėje išsaugotas prognozes. Administratorius jas atnaujina rankiniu būdu arba suplanuota užduotimi.</p>
-        </section>
     </main>
 
     <?php renderSiteFooter(); ?>

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../app/config/database.php';
 require_once __DIR__ . '/../app/includes/layout.php';
+require_once __DIR__ . '/../app/services/EmailService.php';
 
 if (isLoggedIn()) {
     redirectTo('index.php');
@@ -12,7 +13,9 @@ $values = array(
     'role' => 'user',
 );
 $errors = array();
-$verificationUrl = null;
+$registrationComplete = false;
+$emailSent = false;
+$emailError = null;
 
 if (isPostRequest()) {
     requireValidCsrfToken();
@@ -35,11 +38,9 @@ if (isPostRequest()) {
         $errors[] = 'Pasirinkite leistiną paskyros tipą.';
     }
 
-    if (!is_string($password) || strlen($password) < 8) {
-        $errors[] = 'Slaptažodį turi sudaryti bent 8 simboliai.';
-    }
-
-    if ($password !== $passwordConfirmation) {
+    if (!is_string($password) || !is_string($passwordConfirmation)) {
+        $errors[] = 'Neteisingai įvestas slaptažodis.';
+    } elseif ($password !== $passwordConfirmation) {
         $errors[] = 'Slaptažodžiai nesutampa.';
     }
 
@@ -53,19 +54,31 @@ if (isPostRequest()) {
                 $errors[] = 'Tokia el. pašto paskyra jau užregistruota.';
             } else {
                 $verificationToken = bin2hex(random_bytes(32));
+                $verificationHash = hash('sha256', $verificationToken);
                 $insertStatement = $database->prepare(
-                    'INSERT INTO users (name, email, password_hash, role, email_verified_at, verification_token)
-                     VALUES (:name, :email, :password_hash, :role, NULL, :verification_token)'
+                    'INSERT INTO users (name, email, password_hash, role, email_verified_at, verification_token, verification_expires_at, verification_last_sent_at)
+                     VALUES (:name, :email, :password_hash, :role, NULL, :verification_token, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 24 HOUR), UTC_TIMESTAMP())'
                 );
                 $insertStatement->execute(array(
                     ':name' => $values['name'],
                     ':email' => $values['email'],
                     ':password_hash' => password_hash($password, PASSWORD_DEFAULT),
                     ':role' => $values['role'],
-                    ':verification_token' => $verificationToken,
+                    ':verification_token' => $verificationHash,
                 ));
 
-                $verificationUrl = 'verify.php?token=' . rawurlencode($verificationToken);
+                $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                $host = isset($_SERVER['HTTP_HOST']) ? preg_replace('/[^a-zA-Z0-9\\.\\-:\\[\\]]/', '', $_SERVER['HTTP_HOST']) : 'localhost';
+                $verificationUrl = $scheme . '://' . $host . '/verify.php?token=' . rawurlencode($verificationToken);
+                $registrationComplete = true;
+                try {
+                    $emailService = new EmailService();
+                    $emailService->sendVerificationEmail($values['email'], $values['name'], $verificationUrl);
+                    $emailSent = true;
+                } catch (Throwable $exception) {
+                    error_log('Portal patvirtinimo laiško siuntimo klaida: ' . $exception->getMessage());
+                    $emailError = 'Paskyra sukurta, tačiau patvirtinimo laiško išsiųsti nepavyko. SMTP gali būti nesukonfigūruotas arba laikinai nepasiekiamas.';
+                }
             }
         } catch (Throwable $exception) {
             $errors[] = 'Registracijos šiuo metu nepavyko užbaigti. Bandykite vėliau.';
@@ -88,10 +101,14 @@ if (isPostRequest()) {
             <p class="eyebrow">Nauja paskyra</p>
             <h1 id="page-title">Registracija</h1>
 
-            <?php if ($verificationUrl !== null): ?>
-                <p class="notice notice-success"><strong>Registracija sėkminga.</strong> El. laiškų siuntimas šiame etape dar neįjungtas, todėl vietiniam demonstravimui atidarykite šią vienkartinę patvirtinimo nuorodą:</p>
-                <p class="verification-link"><a href="<?php echo escapeHtml($verificationUrl); ?>">Patvirtinti el. pašto adresą</a></p>
-                <p class="form-help">Nuoroda veiks vieną kartą. Po patvirtinimo galėsite prisijungti.</p>
+            <?php if ($registrationComplete): ?>
+                <?php if ($emailSent): ?>
+                    <p class="notice notice-success"><strong>Registracija sėkminga.</strong> Patvirtinimo laiškas išsiųstas nurodytu el. pašto adresu. Patikrinkite paštą ir paspauskite nuorodą.</p>
+                <?php else: ?>
+                    <p class="notice notice-error" role="alert"><?php echo escapeHtml($emailError); ?></p>
+                    <p><a class="primary-link" href="resend_verification.php?email=<?php echo rawurlencode($values['email']); ?>">Paprašyti naujos patvirtinimo nuorodos</a></p>
+                <?php endif; ?>
+                <p class="form-help">Nuoroda galioja 24 valandas. Nepatvirtintas paskyras prisijungti negalima.</p>
             <?php else: ?>
                 <?php if (count($errors) > 0): ?>
                     <div class="notice notice-error" role="alert">
@@ -118,10 +135,10 @@ if (isPostRequest()) {
                     </select>
 
                     <label for="password">Slaptažodis</label>
-                    <input id="password" name="password" type="password" minlength="8" required>
+                    <input id="password" name="password" type="password">
 
                     <label for="password_confirmation">Pakartokite slaptažodį</label>
-                    <input id="password_confirmation" name="password_confirmation" type="password" minlength="8" required>
+                    <input id="password_confirmation" name="password_confirmation" type="password">
 
                     <button class="primary-button" type="submit">Registruotis</button>
                 </form>

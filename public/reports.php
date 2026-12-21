@@ -72,12 +72,14 @@ try {
                             'SELECT forecast_time, wind_speed, wind_direction_deg, temperature, wind_gusts
                              FROM weather_data
                              WHERE region_id = :region_id
+                               AND forecast_time >= :now_utc
                                AND forecast_time >= :start_time
                                AND forecast_time <= :end_time
                              ORDER BY forecast_time ASC'
                         );
                         $forecastStatement->execute(array(
                             ':region_id' => $selectedRegionId,
+                            ':now_utc' => gmdate('Y-m-d H:i:s'),
                             ':start_time' => reportDateToUtc($startDate, false),
                             ':end_time' => reportDateToUtc($endDate, true),
                         ));

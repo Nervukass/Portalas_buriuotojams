@@ -15,6 +15,12 @@ Esamoje duomenų bazėje po Open-Meteo migracijos taip pat įvykdykite
 vartotojo vaidmenį ir `regattas` lentelę. Naujam diegimui šie duomenys jau yra
 `database/schema.sql`.
 
+Vėjo prognozės profilio nustatymams skirta
+`database/migrations/20261221_user_profile_settings.sql`. Migracija sukuria
+`user_profile_settings` lentelę su vienu įrašu kiekvienam vartotojui,
+pasirinkto regiono ir 1–168 valandų prognozės periodo laukais. Lentelė yra ir
+numatytoje `database/schema.sql` struktūroje.
+
 Migracija prideda `regions.is_active`, `weather_data.wind_gusts` ir `UNIQUE(region_id, forecast_time)`; prieš sukuriant unikalumą seni dublikatai saugiai pašalinami paliekant naujausią įrašą. Naujam diegimui laukai jau yra `schema.sql`.
 
 Rankinis atnaujinimas iš projekto šakninio katalogo:
@@ -202,7 +208,39 @@ Galimi saugiai pateikiami pranešimai: neteisingas raktas (401), nepakankamas pl
 
 ## Ketvirtojo etapo vartotojų aplinkos
 
-Papildomų duomenų bazės laukų ar SQL migracijos šiame etape nereikia: naudojamos jau esamos `users`, `regions`, `weather_data`, `user_preferences` ir `notifications` lentelės.
+Vidinė žinučių sistema naudoja esamą `notifications` lentelę. Ji papildyta perskaitymo būsena, laiko laukais ir dubliavimosi apsaugos raktu; migracija yra `database/migrations/20261220_internal_messages.sql`. Išoriniai orų el. laiškai nesiunčiami – atitikusios prognozės sukuriamos kaip vartotojo profilio žinutės.
+
+## El. pašto patvirtinimas
+
+Patvirtinimo žetonai registracijos ir pakartotinio siuntimo metu generuojami kaip atsitiktiniai 32 baitų reikšmės (URL pateikiama hex forma), duomenų bazėje saugomas tik jų SHA-256 hash ir 24 valandų galiojimas. Laiškai siunčiami per SMTP.
+
+Windows/XAMPP Apache aplinkoje reikalingus nustatymus galima pateikti sistemos aplinkos kintamaisiais arba Apache `SetEnv` konfigūracijoje:
+
+```text
+PORTAL_SMTP_HOST=smtp.example.com
+PORTAL_SMTP_PORT=587
+PORTAL_SMTP_USERNAME=jusu-vartotojas
+PORTAL_SMTP_PASSWORD=jusu-slaptazodis
+PORTAL_SMTP_FROM=noreply@example.com
+```
+
+Portui `465` naudojamas tiesioginis SSL ryšys. Kitam portui bandomas `STARTTLS`. Aplinkos kintamuosius negalima įrašyti į šaltinio kodą ar repozitoriją. Konkrečius tikrus slaptažodžius nurodykite tik vietinio serverio konfigūracijoje.
+
+Gmail SMTP: nukopijuokite `.env.example` į `.env.local` projekto šaknyje (arba į `app/config/.env.local`) ir užpildykite Gmail adresą bei 16 simbolių Google App Password. `.env.local` įtrauktas į `.gitignore`. Gmail reikalinga 2-Step Verification ir sukurta App Password. Nenaudokite įprasto Gmail paskyros slaptažodžio.
+
+```text
+PORTAL_SMTP_HOST=smtp.gmail.com
+PORTAL_SMTP_PORT=587
+PORTAL_SMTP_ENCRYPTION=starttls
+PORTAL_SMTP_USERNAME=jusu-gmail-pastas@gmail.com
+PORTAL_SMTP_PASSWORD=xxxx xxxx xxxx xxxx
+PORTAL_SMTP_FROM=jusu-gmail-pastas@gmail.com
+PORTAL_SMTP_FROM_NAME=Portalas buriuotojams
+```
+
+Kai PHP paleistas per XAMPP Apache, `.env.local` nuskaitomas projekto PHP kodu. Sistema taip pat palaiko procesui ar Apache suteiktus `PORTAL_SMTP_*` aplinkos kintamuosius; esantys aplinkos kintamieji `.env.local` nepakeičiami.
+
+Migracija [20261220_email_verification.sql](database/migrations/20261220_email_verification.sql) prideda `verification_expires_at` ir `verification_last_sent_at`, o esamus nepatvirtintus tiesiogiai saugomus žetonus konvertuoja į hash. Patvirtintų paskyrų `email_verified_at` nekeičiamas.
 
 ### Demonstracinių vartotojų sukūrimas
 

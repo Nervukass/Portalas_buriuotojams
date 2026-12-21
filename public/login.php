@@ -14,8 +14,8 @@ if (isPostRequest()) {
     $email = isset($_POST['email']) ? trim($_POST['email']) : '';
     $password = isset($_POST['password']) ? $_POST['password'] : '';
 
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !is_string($password) || $password === '') {
-        $error = 'Įveskite el. pašto adresą ir slaptažodį.';
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !is_string($password)) {
+        $error = 'Įveskite el. pašto adresą.';
     } else {
         try {
             $database = getDatabaseConnection();
@@ -31,7 +31,7 @@ if (isPostRequest()) {
             if ($user === false || !password_verify($password, $user['password_hash'])) {
                 $error = 'Neteisingas el. pašto adresas arba slaptažodis.';
             } elseif ($user['email_verified_at'] === null) {
-                $error = 'Prieš prisijungdami patvirtinkite savo el. pašto adresą.';
+                $error = 'Jūsų el. pašto adresas dar nepatvirtintas. Patikrinkite savo el. paštą.';
             } else {
                 loginUser($user);
                 setFlashMessage('success', 'Sėkmingai prisijungėte.');
@@ -59,6 +59,9 @@ if (isPostRequest()) {
             <h1 id="page-title">Prisijungimas</h1>
             <?php if ($error !== null): ?>
                 <p class="notice notice-error" role="alert"><?php echo escapeHtml($error); ?></p>
+                <?php if (strpos($error, 'dar nepatvirtintas') !== false): ?>
+                    <p><a class="primary-link" href="resend_verification.php?email=<?php echo rawurlencode($email); ?>">Išsiųsti naują patvirtinimo nuorodą</a></p>
+                <?php endif; ?>
             <?php endif; ?>
             <form method="post" action="login.php" novalidate>
                 <input type="hidden" name="csrf_token" value="<?php echo escapeHtml(getCsrfToken()); ?>">
@@ -66,7 +69,7 @@ if (isPostRequest()) {
                 <input id="email" name="email" type="email" maxlength="255" required value="<?php echo escapeHtml($email); ?>">
 
                 <label for="password">Slaptažodis</label>
-                <input id="password" name="password" type="password" required>
+                <input id="password" name="password" type="password">
 
                 <button class="primary-button" type="submit">Prisijungti</button>
             </form>

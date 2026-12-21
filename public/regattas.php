@@ -192,11 +192,13 @@ if ($reportId > 0) {
         $forecastStatement = $database->prepare(
             'SELECT forecast_time, wind_speed, wind_direction_deg, temperature
              FROM weather_data WHERE region_id = :region_id
+             AND forecast_time >= :now_utc
              AND forecast_time >= :starts_at AND forecast_time <= :ends_at
              ORDER BY forecast_time ASC'
         );
         $forecastStatement->execute(array(
             ':region_id' => $selectedRegatta['region_id'],
+            ':now_utc' => gmdate('Y-m-d H:i:s'),
             ':starts_at' => $selectedRegatta['starts_at'],
             ':ends_at' => $selectedRegatta['ends_at'],
         ));
@@ -304,9 +306,9 @@ if ($reportId > 0) {
                             <td><?php echo escapeHtml($regatta['region_name']); ?></td>
                             <td><?php echo escapeHtml(formatUtcForVilnius($regatta['starts_at'])) . ' – ' . escapeHtml(formatUtcForVilnius($regatta['ends_at'])); ?></td>
                             <td><?php echo escapeHtml($regatta['min_wind_speed']); ?>–<?php echo escapeHtml($regatta['max_wind_speed']); ?> kn; <?php echo escapeHtml($regatta['preferred_wind_direction'] ?: 'bet kuri kryptis'); ?></td>
-                            <td>
-                                <a href="regattas.php?edit=<?php echo (int) $regatta['id']; ?>">Redaguoti</a>
-                                <a href="regattas.php?report=<?php echo (int) $regatta['id']; ?>">Ataskaita</a>
+                            <td class="table-actions">
+                                <a class="action-button action-button-secondary" href="regattas.php?edit=<?php echo (int) $regatta['id']; ?>">Redaguoti regatą</a>
+                                <a class="action-button" href="regattas.php?report=<?php echo (int) $regatta['id']; ?>">Sugeneruoti ataskaitą</a>
                                 <form method="post" action="regattas.php" onsubmit="return confirm('Ištrinti šią regatą?');">
                                     <input type="hidden" name="csrf_token" value="<?php echo escapeHtml(getCsrfToken()); ?>">
                                     <input type="hidden" name="action" value="delete">
@@ -322,7 +324,7 @@ if ($reportId > 0) {
         </section>
 
         <?php if ($report !== null): ?>
-            <section class="content-card" aria-labelledby="report-title">
+            <section id="regatta-report" class="content-card" aria-labelledby="report-title">
                 <h2 id="report-title">Orų tinkamumo ataskaita: <?php echo escapeHtml($report['regatta']['name']); ?></h2>
                 <p><?php echo escapeHtml(formatUtcForVilnius($report['regatta']['starts_at'])) . ' – ' . escapeHtml(formatUtcForVilnius($report['regatta']['ends_at'])); ?> · <?php echo escapeHtml($report['regatta']['region_name']); ?></p>
                 <?php if (count($report['rows']) === 0): ?>
@@ -345,6 +347,9 @@ if ($reportId > 0) {
                     </table></div>
                 <?php endif; ?>
             </section>
+            <script>
+                document.getElementById('regatta-report').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            </script>
         <?php endif; ?>
     </main>
     <?php renderSiteFooter(); ?>

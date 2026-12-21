@@ -56,6 +56,61 @@ Sėjimo scenarijus duomenų bazėje saugo tik `password_hash()` sukurtas slapta�
 - Demonstravimas: pakeiskite Kauno marių nustatymus, išsaugokite ir atidarykite „Redaguoti“.
 - Siūlomi paveikslai: **5.7 pav. Vėjo nustatymų forma.**, **5.8 pav. Išsaugotų nustatymų sąrašas.**
 
+#### Vėjo prognozės nustatymai – `preferences.php`
+
+- Įvestis: aktyvus Lietuvos regionas ir valandų skaičius nuo 1 iki 168. Greitai galima pasirinkti 1, 3, 6, 12 arba 24 valandas; 6 valandos yra numatytasis laikotarpis.
+- Rezultatas: pasirinkimai saugomi lentelėje `user_profile_settings` pagal `user_id`. Įrašas pakartotinai prisijungus įkeltas ir gali būti redaguojamas.
+- Dabartinė prognozė: rodoma artimiausia turima `weather_data` prognozė dabartiniam UTC laikui, regiono pavadinimas, vėjo stiprumas, kryptis, gūsiai, temperatūra ir `forecast_time`.
+- Būsima prognozė: sistema ieško artimiausio įrašo laikui NOW() + pasirinktas valandų skaičius ir rodo tikrąjį rastą `forecast_time`. Jei nėra duomenų – rodomas informacinis pranešimas, išgalvotos reikšmės nėra.
+- Duomenų atnaujinimas: rodoma didžiausia regiono `weather_data.collected_at` reikšmė. Jei ji senesnė nei 6 valandos, vartotojas informuojamas, kad duomenys gali būti pasenę.
+- Saugumas: `user_profile_settings` įrašas saugomas tik prisijungusiam vartotojui, regionas tikrinamas tarp aktyvių `regions`, o SQL užklausose naudojami parametrai.
+
+## Buriuotojo panaudojimo atvejai
+
+```mermaid
+flowchart LR
+  User[Registruotas buriuotojas]
+  View[Peržiūrėti dabartinį ir būsimą vėją]
+  Set[Nustatyti prognozės laikotarpį]
+  Save[Išsaugoti profilio nustatymus]
+  User --> View
+  User --> Set
+  Set --> Save
+```
+
+## ER diagrama
+
+```mermaid
+erDiagram
+  USERS ||--o| USER_PROFILE_SETTINGS : turi
+  REGIONS ||--o{ USER_PROFILE_SETTINGS : parenka
+  REGIONS ||--o{ WEATHER_DATA : turi
+  USERS {
+    bigint id PK
+  }
+  REGIONS {
+    bigint id PK
+    varchar name
+  }
+  USER_PROFILE_SETTINGS {
+    bigint id PK
+    bigint user_id FK
+    bigint preferred_region_id FK
+    smallint forecast_hours
+    datetime updated_at
+  }
+  WEATHER_DATA {
+    bigint id PK
+    bigint region_id FK
+    datetime forecast_time
+    datetime collected_at
+    decimal wind_speed
+    smallint wind_direction_deg
+    decimal temperature
+    decimal wind_gusts
+  }
+```
+
 ### Ataskaitos – `reports.php`
 
 - Įvestis: regionas, laikotarpio pradžia, laikotarpio pabaiga ir pasirinktinė demonstracinių duomenų žyma.

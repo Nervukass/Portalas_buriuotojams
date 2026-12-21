@@ -27,6 +27,12 @@ $demoUsers = array(
         'password' => 'Organizatorius2026!',
         'role' => 'organizer',
     ),
+    array(
+        'name' => 'Testinis administratorius',
+        'email' => 'test.admin@buriuotojai.test',
+        'password' => '123',
+        'role' => 'admin',
+    ),
 );
 
 try {
