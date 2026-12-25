@@ -169,8 +169,11 @@ if (isPostRequest()) {
     }
 }
 
+$lakeAreaColumn = $database->query("SHOW COLUMNS FROM regions LIKE 'lake_area'")->fetch();
+$lakeAreaSelect = $lakeAreaColumn === false ? '0 AS lake_area' : 'r.lake_area';
+
 $listStatement = $database->prepare(
-    'SELECT rg.*, r.name AS region_name
+    'SELECT rg.*, r.name AS region_name, ' . $lakeAreaSelect . '
      FROM regattas rg JOIN regions r ON r.id = rg.region_id
      WHERE rg.organizer_id = :organizer_id ORDER BY rg.starts_at DESC'
 );
@@ -298,12 +301,13 @@ if ($reportId > 0) {
                 <p class="notice notice-warning">Dar nesukūrėte regatų.</p>
             <?php else: ?>
                 <div class="table-scroll"><table>
-                    <thead><tr><th>Pavadinimas</th><th>Regionas</th><th>Laikas</th><th>Vėjo kriterijai</th><th>Veiksmai</th></tr></thead>
+                    <thead><tr><th>Pavadinimas</th><th>Regionas</th><th>Ežero plotas</th><th>Laikas</th><th>Vėjo kriterijai</th><th>Veiksmai</th></tr></thead>
                     <tbody>
                     <?php foreach ($regattas as $regatta): ?>
                         <tr>
                             <td><?php echo escapeHtml($regatta['name']); ?></td>
                             <td><?php echo escapeHtml($regatta['region_name']); ?></td>
+                            <td><?php echo escapeHtml(number_format((float) $regatta['lake_area'], 2, '.', '')); ?> ha</td>
                             <td><?php echo escapeHtml(formatUtcForVilnius($regatta['starts_at'])) . ' – ' . escapeHtml(formatUtcForVilnius($regatta['ends_at'])); ?></td>
                             <td><?php echo escapeHtml($regatta['min_wind_speed']); ?>–<?php echo escapeHtml($regatta['max_wind_speed']); ?> kn; <?php echo escapeHtml($regatta['preferred_wind_direction'] ?: 'bet kuri kryptis'); ?></td>
                             <td class="table-actions">

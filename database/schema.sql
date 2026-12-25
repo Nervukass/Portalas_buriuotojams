@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS regions (
     windguru_spot_id VARCHAR(100) NULL,
     latitude DECIMAL(9,6) NOT NULL,
     longitude DECIMAL(9,6) NOT NULL,
+    lake_area DECIMAL(10,2) NOT NULL DEFAULT 0,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     PRIMARY KEY (id),
     UNIQUE KEY uq_regions_windguru_spot_id (windguru_spot_id)
